@@ -1,3 +1,4 @@
+
 name: Build Mixezy APK
 
 on:
@@ -11,41 +12,48 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Download repository
+      - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Prepare Java
+      - name: Setup Java
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
 
-      - name: Install Gradle
+      - name: Setup Gradle 9.8.2
         uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '9.8.2'
 
-      - name: Extract Mixezy project
+      - name: Extract project ZIP
         shell: bash
         run: |
           mkdir -p project
           ARCHIVE=$(find . -maxdepth 2 -name '*.zip' -print -quit)
           if [ -z "$ARCHIVE" ]; then
-            echo "No ZIP project found"
+            echo "Project ZIP not found"
             exit 1
           fi
           unzip -q "$ARCHIVE" -d project
           WRAPPER=$(find "$PWD/project" -name gradlew -type f -print -quit)
           if [ -z "$WRAPPER" ]; then
-            echo "Gradle wrapper not found in ZIP"
-            exit 1
+            echo "Gradle wrapper absent; using installed Gradle"
+            PROJECT_DIR=$(find "$PWD/project" -name settings.gradle -o -name settings.gradle.kts | head -n 1)
+            if [ -z "$PROJECT_DIR" ]; then
+              echo "Gradle project settings not found"
+              exit 1
+            fi
+            PROJECT_DIR=$(dirname "$PROJECT_DIR")
+          else
+            PROJECT_DIR=$(dirname "$WRAPPER")
           fi
-          PROJECT_DIR=$(dirname "$WRAPPER")
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
 
-      - name: Build Android APK
+      - name: Build APK
         run: |
           cd "$PROJECT_DIR"
-          chmod +x gradlew
-          ./gradlew assembleDebug
+          gradle assembleDebug
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
