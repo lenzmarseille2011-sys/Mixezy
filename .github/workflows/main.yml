@@ -1,0 +1,55 @@
+name: Build Mixezy APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Download repository
+        uses: actions/checkout@v4
+
+      - name: Prepare Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Install Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Extract Mixezy project
+        shell: bash
+        run: |
+          mkdir -p project
+          ARCHIVE=$(find . -maxdepth 2 -name '*.zip' -print -quit)
+          if [ -z "$ARCHIVE" ]; then
+            echo "No ZIP project found"
+            exit 1
+          fi
+          unzip -q "$ARCHIVE" -d project
+          WRAPPER=$(find "$PWD/project" -name gradlew -type f -print -quit)
+          if [ -z "$WRAPPER" ]; then
+            echo "Gradle wrapper not found in ZIP"
+            exit 1
+          fi
+          PROJECT_DIR=$(dirname "$WRAPPER")
+          echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
+
+      - name: Build Android APK
+        run: |
+          cd "$PROJECT_DIR"
+          chmod +x gradlew
+          ./gradlew assembleDebug
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: Mixezy-APK
+          path: project/**/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
